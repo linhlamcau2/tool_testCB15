@@ -195,6 +195,13 @@ class MainWindow(QWidget):
                   pkt = self.rx_buffer[:expected_len]
                   self.parse_update_level_dur(pkt)
                   del self.rx_buffer[:expected_len]
+              elif subcmd == b"\x09\x00":    # update radar sens
+                  expected_len = 10
+                  if len(self.rx_buffer) < expected_len:
+                      break
+                  pkt = self.rx_buffer[:expected_len]
+                  self.parse_update_radar_sens(pkt)
+                  del self.rx_buffer[:expected_len]
 
               else:
                   # opcode 0x52 nhưng subcmd không khớp → bỏ byte đầu
@@ -235,7 +242,12 @@ class MainWindow(QWidget):
       print("upd level dur")
       value = int.from_bytes(pkt[9:11], byteorder="little")
       self.inputs["Level Dur"].setText(str(value))
-
+    def parse_update_radar_sens(self, pkt: bytes):
+      print("update radar sens")
+      value = pkt[9]  # 0: OFF, 1: ON
+      widget = self.inputs["Radar Sens"]
+      widget.setChecked(bool(value))
+      widget.setText("ON" if value else "OFF")
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     win = MainWindow()
