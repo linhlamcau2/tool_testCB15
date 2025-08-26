@@ -8,6 +8,109 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import pyqtSignal, QObject, Qt
 
+class SwitchCard(QFrame):
+    def __init__(self, title, state=False, color="#27ae60", send_callback=None):
+        super().__init__()
+        self.color = color
+        self.send_callback = send_callback
+        self.setMinimumHeight(80)
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setBlurRadius(12)
+        shadow.setOffset(0, 3)
+        shadow.setColor(QColor(0, 0, 0, 60))
+        self.setGraphicsEffect(shadow)
+
+        layout = QHBoxLayout()
+        layout.setContentsMargins(15, 10, 15, 10)
+
+        self.title_label = QLabel(title)
+        self.title_label.setFont(QFont("Segoe UI", 10, QFont.Bold))
+        self.title_label.setStyleSheet(f"color: {self.color};")
+        self.title_label.setAlignment(Qt.AlignVCenter)
+
+        self.btn_switch = QPushButton("OFF")
+        self.btn_switch.setCheckable(True)
+        self.btn_switch.setChecked(state)
+        self.btn_switch.setFixedWidth(80)
+        self.btn_switch.setStyleSheet("""
+            QPushButton {
+                background-color: #e0e0e0;
+                border-radius: 14px;
+                font-weight: bold;
+            }
+            QPushButton:checked {
+                background-color: #27ae60;
+                color: white;
+            }
+        """)
+        self.btn_switch.clicked.connect(self.toggle_state)
+
+        layout.addWidget(self.title_label)
+        layout.addWidget(self.btn_switch)
+        self.setLayout(layout)
+
+        self.setStyleSheet("""
+            QFrame {
+                border-radius: 14px;
+                background-color: white;
+            }
+        """)
+
+    def toggle_state(self):
+        state = self.btn_switch.isChecked()
+        self.btn_switch.setText("ON" if state else "OFF")
+        if self.send_callback:
+            self.send_callback(state)
+
+    def set_state(self, state):
+        self.btn_switch.setChecked(state)
+        self.btn_switch.setText("ON" if state else "OFF")
+
+class EditableInfoCard(QFrame):
+    def __init__(self, title, value="", color="#3498db", send_callback=None):
+        super().__init__()
+        self.color = color
+        self.send_callback = send_callback
+        self.setMinimumHeight(80)
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setBlurRadius(12)
+        shadow.setOffset(0, 3)
+        shadow.setColor(QColor(0, 0, 0, 60))
+        self.setGraphicsEffect(shadow)
+
+        layout = QHBoxLayout()
+        layout.setContentsMargins(15, 10, 15, 10)
+
+        self.title_label = QLabel(title)
+        self.title_label.setFont(QFont("Segoe UI", 10, QFont.Bold))
+        self.title_label.setStyleSheet(f"color: {self.color};")
+        self.title_label.setAlignment(Qt.AlignVCenter)
+
+        self.edit = QLineEdit(str(value))
+        self.edit.setFont(QFont("Segoe UI", 14, QFont.Bold))
+        self.edit.setFixedWidth(80)
+        self.edit.setAlignment(Qt.AlignCenter)
+
+        self.btn_send = QPushButton("Send")
+        self.btn_send.setFixedWidth(60)
+        if send_callback:
+            self.btn_send.clicked.connect(lambda: send_callback(self.edit.text()))
+
+        layout.addWidget(self.title_label)
+        layout.addWidget(self.edit)
+        layout.addWidget(self.btn_send)
+        self.setLayout(layout)
+
+        self.setStyleSheet("""
+            QFrame {
+                border-radius: 14px;
+                background-color: white;
+            }
+        """)
+
+    def set_value(self, value):
+        self.edit.setText(str(value))
+
 class InfoCard(QFrame):
     def __init__(self, title, value="", color="#3498db"):
         super().__init__()
@@ -96,60 +199,48 @@ class MainWindow(QWidget):
         layout = QVBoxLayout()
         self.inputs = {}
 
-        def add_param(name, cmd_id, is_checkbox=False, is_switch=False):
-          h = QHBoxLayout()
-          lbl = QLabel(name)
+        hbox_radar = QHBoxLayout()
+        hbox_radar.addStretch(1)
+        self.card_radar = SwitchCard(
+            "Radar Sens", False, "#27ae60",
+            lambda state: self.send_param("Radar Sens", self.card_radar.btn_switch, 0x19)
+        )
+        self.card_radar.setFixedWidth(300)  # nhỏ gọn
+        hbox_radar.addWidget(self.card_radar)
+        hbox_radar.addStretch(1)
+        layout.addLayout(hbox_radar)
+        self.card_light = EditableInfoCard("Light Thres", "--", "#f1c40f", lambda val: self.send_param("Light Thres", self.card_light.edit, 0x0d))
+        self.card_level = EditableInfoCard("Level Dur", "--", "#e67e22", lambda val: self.send_param("Level Dur", self.card_level.edit, 0x0e))
+        self.card_max_dis = EditableInfoCard("Max Dis", "--", "#2980b9", lambda val: self.send_param("Max Dis", self.card_max_dis.edit, 0x12))
+        self.card_min_dis = EditableInfoCard("Min Dis", "--", "#8e44ad", lambda val: self.send_param("Min Dis", self.card_min_dis.edit, 0x13))
+        self.card_sens_motion = EditableInfoCard("Sens Motion", "--", "#16a085", lambda val: self.send_param("Sens Motion", self.card_sens_motion.edit, 0x14))
+        self.card_max_breath = EditableInfoCard("Max Breath", "--", "#34495e", lambda val: self.send_param("Max Breath", self.card_max_breath.edit, 0x15))
+        self.card_min_breath = EditableInfoCard("Min Breath", "--", "#7f8c8d", lambda val: self.send_param("Min Breath", self.card_min_breath.edit, 0x16))
+        self.card_sens_breath = EditableInfoCard("Sens Breath", "--", "#c0392b", lambda val: self.send_param("Sens Breath", self.card_sens_breath.edit, 0x17))
 
-          if is_switch:
-              widget = QPushButton("OFF")
-              widget.setCheckable(True)
-              widget.setChecked(False)
-              widget.setMinimumWidth(60)
-              widget.setStyleSheet("""
-                  QPushButton {
-                      background-color: lightgray;
-                      border-radius: 12px;
-                      padding: 4px;
-                  }
-                  QPushButton:checked {
-                      background-color: green;
-                      color: white;
-                  }
-              """)
-              # đổi text khi bật/tắt + gửi lệnh luôn
-              widget.toggled.connect(lambda state, w=widget, n=name, cid=cmd_id:
-                                    (w.setText("ON" if state else "OFF"),
-                                      self.send_param(n, w, cid)))
-
-              h.addWidget(lbl)
-              h.addWidget(widget)
-
-          else:
-              if is_checkbox:
-                  widget = QCheckBox()
-              else:
-                  widget = QLineEdit()
-                  widget.setFixedWidth(80)
-              btn = QPushButton("Send")
-              btn.clicked.connect(lambda _, n=name, w=widget, cid=cmd_id: self.send_param(n, w, cid))
-              h.addWidget(lbl)
-              h.addWidget(widget)
-              h.addWidget(btn)
-
-          layout.addLayout(h)
-          self.inputs[name] = widget
-
-
-              # ==== Các tham số ====
-        add_param("Radar Sens", 0x10, is_switch=True)   # <-- đổi thành switch
-        add_param("Light Thres", 0x0d)
-        add_param("Level Dur", 0x0e)   
-        add_param("Max Dis", 0x12)
-        add_param("Min Dis", 0x13)
-        add_param("Sens Motion", 0x14)
-        add_param("Max Breath", 0x15)
-        add_param("Min Breath", 0x16)
-        add_param("Sens Breath", 0x17)
+        for card in [self.card_min_dis, self.card_max_dis, self.card_sens_motion,
+                            self.card_min_breath, self.card_max_breath, self.card_sens_breath]:
+                    card.setMinimumHeight(80)
+                    card.setMinimumWidth(180)
+        group_params = QGroupBox("Sensor Parameters")
+        vbox_params = QVBoxLayout()
+        vbox_params.addWidget(self.card_radar)
+        hbox_start = QHBoxLayout()
+        hbox_start.addWidget(self.card_light)
+        hbox_start.addWidget(self.card_level)
+        vbox_params.addLayout(hbox_start)
+        hbox_dis = QHBoxLayout()
+        hbox_dis.addWidget(self.card_min_dis)
+        hbox_dis.addWidget(self.card_max_dis)
+        hbox_dis.addWidget(self.card_sens_motion)
+        vbox_params.addLayout(hbox_dis)
+        hbox_breath = QHBoxLayout()
+        hbox_breath.addWidget(self.card_min_breath)
+        hbox_breath.addWidget(self.card_max_breath)
+        hbox_breath.addWidget(self.card_sens_breath)
+        vbox_params.addLayout(hbox_breath)
+        group_params.setLayout(vbox_params)
+        layout.addWidget(group_params)
 
         # Nút get config
         btn_get = QPushButton("Get Config")
@@ -164,6 +255,15 @@ class MainWindow(QWidget):
         self.distance_card = InfoCard("Distance (cm)", "--", "#2980b9")
         self.angle_card = InfoCard("Angle (°)", "--", "#8e44ad")
 
+        self.detect_card.setMinimumHeight(70)
+        self.det_res_card.setMinimumHeight(70)
+        self.distance_card.setMinimumHeight(70)
+        self.angle_card.setMinimumHeight(70)
+        self.detect_card.setMinimumWidth(400)
+        self.det_res_card.setMinimumWidth(400)
+        self.distance_card.setMinimumWidth(200)
+        self.angle_card.setMinimumWidth(200)
+
         vbox_realtime.addWidget(self.detect_card)
         vbox_realtime.addWidget(self.det_res_card)
         hbox = QHBoxLayout()
@@ -171,7 +271,7 @@ class MainWindow(QWidget):
         hbox.addWidget(self.angle_card)
         vbox_realtime.addLayout(hbox)
         group_realtime.setLayout(vbox_realtime)
-        group_realtime.setMinimumHeight(220)
+        group_realtime.setMinimumHeight(300)
         group_realtime.setMinimumWidth(520)
         layout.addWidget(group_realtime)
 
@@ -286,12 +386,12 @@ class MainWindow(QWidget):
         max_breath = int.from_bytes(pkt[18:20], "little")
         sens_breath = pkt[20]
 
-        self.inputs["Min Dis"].setText(str(min_dis))
-        self.inputs["Max Dis"].setText(str(max_dis))
-        self.inputs["Sens Motion"].setText(str(sens_motion))
-        self.inputs["Min Breath"].setText(str(min_breath))
-        self.inputs["Max Breath"].setText(str(max_breath))
-        self.inputs["Sens Breath"].setText(str(sens_breath))
+        self.card_min_dis.set_value(min_dis)
+        self.card_max_dis.set_value(max_dis)
+        self.card_sens_motion.set_value(sens_motion)
+        self.card_min_breath.set_value(min_breath)
+        self.card_max_breath.set_value(max_breath)
+        self.card_sens_breath.set_value(sens_breath)
 
     def parse_realtime(self, pkt: bytes):
         is_detect = pkt[9]
@@ -329,19 +429,17 @@ class MainWindow(QWidget):
             self.distance_card.set_active(False)
             self.angle_card.set_active(False)
     def parse_update_light_thres(self, pkt: bytes):
-      print("update light thres")
-      value = int.from_bytes(pkt[9:11], byteorder="little")
-      self.inputs["Light Thres"].setText(str(value))
+        print("update light thres")
+        value = int.from_bytes(pkt[9:11], byteorder="little")
+        self.card_light.set_value(value)
     def parse_update_level_dur(self, pkt: bytes):
-      print("upd level dur")
-      value = int.from_bytes(pkt[9:11], byteorder="little")
-      self.inputs["Level Dur"].setText(str(value))
+        print("upd level dur")
+        value = int.from_bytes(pkt[9:11], byteorder="little")
+        self.card_level.set_value(value)
     def parse_update_radar_sens(self, pkt: bytes):
-      print("update radar sens")
-      value = pkt[9]  # 0: OFF, 1: ON
-      widget = self.inputs["Radar Sens"]
-      widget.setChecked(bool(value))
-      widget.setText("ON" if value else "OFF")
+        print("update radar sens")
+        value = pkt[9]  # 0: OFF, 1: ON
+        self.card_radar.set_state(bool(value))
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     win = MainWindow()
