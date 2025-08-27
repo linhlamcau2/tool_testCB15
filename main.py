@@ -1,12 +1,59 @@
 import sys
 import serial
 import threading
+import serial.tools.list_ports
 from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QLabel, QLineEdit, QPushButton, QVBoxLayout,
     QHBoxLayout, QCheckBox, QTextEdit, QGroupBox, QFrame,QGraphicsDropShadowEffect # thêm QGroupBox vào đây
 )
 from PyQt5.QtCore import pyqtSignal, QObject, Qt
+
+class ComSelectWidget(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Chọn cổng COM")
+        self.setMinimumWidth(350)
+        self.setMinimumHeight(120)
+        layout = QHBoxLayout()
+        lbl = QLabel("COM Port:")
+        lbl.setFont(QFont("Segoe UI", 12, QFont.Bold))
+
+        from PyQt5.QtWidgets import QComboBox
+        self.combo_com = QComboBox()
+        ports = [port.device for port in serial.tools.list_ports.comports()]
+        self.combo_com.addItems(ports)
+        self.combo_com.setFont(QFont("Segoe UI", 12))
+        self.combo_com.setFixedWidth(160)
+
+        btn_connect = QPushButton("Kết nối")
+        btn_connect.setFont(QFont("Segoe UI", 12, QFont.Bold))
+        btn_connect.setFixedWidth(120)
+
+        layout.addStretch(1)
+        layout.addWidget(lbl)
+        layout.addWidget(self.combo_com)
+        layout.addWidget(btn_connect)
+        layout.addStretch(1)
+        self.setLayout(layout)
+        btn_connect.clicked.connect(self.try_connect)
+        self.uart = None
+
+    def try_connect(self):
+        port = self.combo_com.currentText().strip()
+        if not port:
+            return
+        try:
+            self.uart = UartWorker(port, 115200)
+            self.accepted(port)
+        except Exception as e:
+            from PyQt5.QtWidgets import QMessageBox
+            QMessageBox.critical(self, "Lỗi", f"Kết nối thất bại: {e}")
+
+    def accepted(self, port):
+        self.hide()
+        self.main_win = MainWindow(port, self.uart)
+        self.main_win.show()
 
 class SwitchCard(QFrame):
     def __init__(self, title, state=False, color="#27ae60", send_callback=None):
@@ -189,15 +236,22 @@ class UartWorker(QObject):
 
 # ==== MAIN GUI ====
 class MainWindow(QWidget):
-    def __init__(self):
+    def __init__(self, com_port, uart):
         super().__init__()
         self.setWindowTitle("Radar Config GUI")
-        self.uart = UartWorker("COM4", 115200)
-        self.uart.received.connect(self.on_uart_data)
-
+        self.uart = uart
         self.rx_buffer = bytearray()
         layout = QVBoxLayout()
         self.inputs = {}
+
+        # Hiển thị cổng COM ở góc trái bên trên
+        hbox_com = QHBoxLayout()
+        lbl_com = QLabel(f"COM: {com_port}")
+        lbl_com.setFont(QFont("Segoe UI", 9))
+        lbl_com.setStyleSheet("color: #888888;")  # màu xám chìm
+        hbox_com.addWidget(lbl_com)
+        hbox_com.addStretch(1)
+        layout.addLayout(hbox_com)
 
         hbox_radar = QHBoxLayout()
         hbox_radar.addStretch(1)
@@ -276,6 +330,7 @@ class MainWindow(QWidget):
         layout.addWidget(group_realtime)
 
         self.setLayout(layout)
+        self.uart.received.connect(self.on_uart_data)
 
     def hex_msg(self, cmd, value):
         msg = bytearray.fromhex("e8 ff 00 00 00 00 00 00 02 00 e2 11 02 e3 00 45")
@@ -443,6 +498,6 @@ class MainWindow(QWidget):
         self.card_radar.set_state(bool(value))
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    win = MainWindow()
-    win.show()
+    com_win = ComSelectWidget()
+    com_win.show()
     sys.exit(app.exec_())
