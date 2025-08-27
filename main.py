@@ -170,7 +170,7 @@ class InfoCard(QFrame):
 class UartWorker(QObject):
     received = pyqtSignal(bytes)
 
-    def __init__(self, port="COM1", baudrate=115200):
+    def __init__(self, port="COM4", baudrate=115200):
         super().__init__()
         self.ser = serial.Serial(port, baudrate, timeout=0.1)
         self.running = True
@@ -192,7 +192,7 @@ class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Radar Config GUI")
-        self.uart = UartWorker("COM1", 115200)
+        self.uart = UartWorker("COM4", 115200)
         self.uart.received.connect(self.on_uart_data)
 
         self.rx_buffer = bytearray()
@@ -203,7 +203,7 @@ class MainWindow(QWidget):
         hbox_radar.addStretch(1)
         self.card_radar = SwitchCard(
             "Radar Sens", False, "#27ae60",
-            lambda state: self.send_param("Radar Sens", self.card_radar.btn_switch, 0x19)
+            lambda state: self.send_param("Radar Sens", self.card_radar.btn_switch, 0x10)
         )
         self.card_radar.setFixedWidth(300)  # nhỏ gọn
         hbox_radar.addWidget(self.card_radar)
@@ -252,7 +252,7 @@ class MainWindow(QWidget):
         vbox_realtime = QVBoxLayout()
         self.detect_card = InfoCard("Motion Detect", "No", "#27ae60")
         self.det_res_card = InfoCard("Detection Result", "--", "#e67e22")
-        self.distance_card = InfoCard("Distance (cm)", "--", "#2980b9")
+        self.distance_card = InfoCard("Distance (mm)", "--", "#2980b9")
         self.angle_card = InfoCard("Angle (°)", "--", "#8e44ad")
 
         self.detect_card.setMinimumHeight(70)
@@ -401,18 +401,19 @@ class MainWindow(QWidget):
 
         # Mapping cho det_res
         mapping = {
-            1: ("Gần", "#2980b9"),
-            2: ("Vận động", "#e74c3c"),
-            4: ("Hơi thở", "#27ae60"),
-            8: ("Chuyển động nhỏ", "#8e44ad"),
+            1: ("Near", "#2980b9"),
+            2: ("Stay away", "#e74c3c"),
+            4: ("Exercise", "#27ae60"),
+            8: ("Micromotion", "#8e44ad"),
+            16: ("Breathing" ,  "#4b35a4")
         }
         if is_detect:
-            self.detect_card.update_value("Có chuyển động", "#27ae60")
+            self.detect_card.update_value("On", "#27ae60")
             self.detect_card.set_active(True, "#d5f5e3")
             det_res_text = []
             det_res_color = "#e67e22"
             for k, (txt, color) in mapping.items():
-                if det_res & k:
+                if det_res == k:
                     det_res_text.append(txt)
                     det_res_color = color
             det_res_str = ", ".join(det_res_text) if det_res_text else "Không xác định"
